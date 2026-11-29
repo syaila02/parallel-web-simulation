@@ -8,11 +8,11 @@
 - Topik: Parallel Web Simulation
 
 ## Deskripsi
-Program ini mensimulasikan pemrosesan request web secara paralel menggunakan dua paradigma:
-1. Thread Pool untuk tahap simulasi request/I/O.
-2. Process Pool untuk tahap pemrosesan data yang bersifat CPU-bound.
+Program ini mensimulasikan pemrosesan request web secara paralel (*hybrid*) menggunakan dua paradigma dari modul `concurrent.futures`:
+1. `ThreadPoolExecutor` untuk tahap simulasi request HTTP yang bersifat *I/O-bound* (`fetch_requests_parallel`).
+2. `ProcessPoolExecutor` untuk tahap analisis statistik dan perhitungan beban CPU yang bersifat *CPU-bound* dengan pola *map-reduce* (`analyze_data_parallel`).
 
-Program juga melakukan benchmark beberapa konfigurasi dan menyimpan hasilnya ke `benchmark_results.csv`.
+Program juga melakukan benchmark terhadap baseline sekuensial serta enam konfigurasi eksperimen, lalu menyimpan hasilnya ke `benchmark_results.csv`.
 
 ## Parameter berdasarkan NPM
 NPM: `247006111180`
@@ -29,11 +29,12 @@ Konfigurasi default:
 - Processes = 3
 - Data = 1800
 
-Seed random menggunakan NPM agar hasil simulasi dapat direproduksi.
+Program menggunakan `random.seed(NPM)` (dan seed per-request berbasis `NPM`) untuk menjaga konsistensi data acak hasil simulasi (seperti nilai response time, rata-rata, standar deviasi, dan jumlah outlier). Namun, **waktu eksekusi benchmark (serta nilai speedup dan efisiensi) dapat berbeda pada setiap percobaan** karena dipengaruhi oleh kondisi perangkat, beban sistem/aplikasi lain yang sedang berjalan, serta penjadwalan *thread* maupun *process* oleh sistem operasi.
 
 ## Isi Folder
 ```text
 parallel_web_simulation/
+├── .gitignore
 ├── main.py
 ├── grafik.py
 ├── README.md
@@ -47,10 +48,11 @@ Sebagian besar program menggunakan library bawaan Python:
 - `time`
 - `math`
 - `csv`
+- `os`
 - `concurrent.futures`
 
 Library eksternal:
-- `matplotlib`
+- `matplotlib` (digunakan oleh `grafik.py`)
 
 ## Persiapan Environment
 
@@ -98,7 +100,7 @@ Pastikan terminal berada di folder project dan `.venv` sudah aktif.
 python main.py
 ```
 
-Program akan menampilkan identitas, menghitung parameter berdasarkan NPM, menjalankan simulasi request, membandingkan konfigurasi sequential dan parallel, menjalankan beberapa eksperimen, lalu menyimpan hasil ke `benchmark_results.csv`.
+`main.py` akan menjalankan baseline sekuensial (`1 Thread, 1 Process, 1800 Data`) diikuti enam konfigurasi eksperimen, lalu menampilkan identitas, ringkasan konfigurasi default, tabel perbandingan kinerja, serta ringkasan statistik di terminal. Seluruh hasil eksperimen disimpan (dan diperbarui setiap kali dijalankan) ke `benchmark_results.csv`.
 
 ### 2. Buat grafik
 Setelah `main.py` selesai:
@@ -106,7 +108,7 @@ Setelah `main.py` selesai:
 python grafik.py
 ```
 
-`grafik.py` membaca `benchmark_results.csv` yang sudah dibuat oleh `main.py`, sehingga grafik menggunakan data benchmark yang sama dan tidak menjalankan benchmark ulang.
+`grafik.py` membaca data dari `benchmark_results.csv` tanpa menjalankan benchmark ulang, lalu menghasilkan (atau memperbarui) gambar grafik `benchmark_charts.png` dan menampilkannya di jendela grafik. Tutup jendela grafik tersebut untuk kembali ke prompt terminal.
 
 Output grafik:
 ```text
@@ -114,6 +116,8 @@ benchmark_charts.png
 ```
 
 ## Konfigurasi Eksperimen
+
+Sebelum menjalankan tabel eksperimen di bawah ini, program terlebih dahulu menjalankan baseline sekuensial (`1 Thread, 1 Process, 1800 Data`) sebagai acuan perhitungan `speedup`.
 
 | Konfigurasi | Threads | Processes | Data |
 |---|---:|---:|---:|
@@ -125,18 +129,22 @@ benchmark_charts.png
 | Process 6 | 2 | 6 | 1800 |
 
 ## Output
-Program menghasilkan:
-- waktu eksekusi
-- speedup
-- efficiency
-- rata-rata response time
-- minimum response time
-- maksimum response time
-- standar deviasi response time
-- jumlah outlier
+Alur output project:
+- `main.py` → memperbarui `benchmark_results.csv`
+- `grafik.py` → membaca `benchmark_results.csv` dan menghasilkan `benchmark_charts.png`
+
+Metrik yang dihasilkan per konfigurasi:
+- waktu eksekusi (`time`, dalam detik)
+- `speedup` terhadap baseline sekuensial
+- `efficiency` (`speedup / processes * 100%`)
+- rata-rata response time (`mean_ms`)
+- minimum response time (`min_ms`)
+- maksimum response time (`max_ms`)
+- standar deviasi response time (`std_dev_ms`)
+- jumlah outlier (`outliers`, metode IQR)
 
 ## Catatan `.venv` dan `__pycache__`
-Folder berikut tidak perlu dimasukkan ke ZIP pengumpulan:
+Folder berikut **tidak perlu dimasukkan ke ZIP pengumpulan**:
 ```text
 .venv/
 __pycache__/
@@ -144,20 +152,22 @@ __pycache__/
 
 `.venv` hanya digunakan sebagai environment Python lokal untuk menjalankan program. `__pycache__` merupakan cache otomatis Python.
 
-Untuk pengumpulan, sertakan source code, README, hasil benchmark, dan grafik yang diperlukan.
+Untuk pengumpulan, sertakan source code (`main.py`, `grafik.py`), `README.md`, hasil benchmark (`benchmark_results.csv`), dan grafik (`benchmark_charts.png`).
 
 ## Urutan Singkat
-Jika `.venv` sudah ada dan Matplotlib sudah terpasang:
-```bash
-.venv\Scripts\activate
+Di terminal PowerShell VS Code, jika `.venv` sudah ada dan Matplotlib sudah terpasang:
+```powershell
+.venv\Scripts\Activate.ps1
 python main.py
 python grafik.py
 ```
 
-Jika Matplotlib belum terpasang:
-```bash
-.venv\Scripts\activate
+Jika Matplotlib belum terpasang di `.venv`:
+```powershell
+.venv\Scripts\Activate.ps1
 python -m pip install matplotlib
 python main.py
 python grafik.py
 ```
+
+*(Jika menggunakan Command Prompt/CMD, ganti `.venv\Scripts\Activate.ps1` dengan `.venv\Scripts\activate`.)*
